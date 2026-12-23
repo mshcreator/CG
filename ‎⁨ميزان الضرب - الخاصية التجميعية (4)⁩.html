@@ -1,0 +1,960 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>ميزان الضرب - الخاصية التجميعية</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Google Fonts: Tajawal for crisp Arabic UI -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Tajawal:wght@500;700;800;900&display=swap" rel="stylesheet">
+    <!-- Tone.js for Sound Effects -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/tone/14.8.49/Tone.js"></script>
+    
+    <style>
+        body {
+            font-family: 'Tajawal', sans-serif;
+            margin: 0;
+            padding: 0;
+            overflow-x: hidden;
+            user-select: none;
+            -webkit-user-select: none;
+            touch-action: manipulation;
+        }
+
+        /* Sky and Meadow Background inspired by the image */
+        .game-bg {
+            background: linear-gradient(180deg, #e0f4ff 0%, #8cd3ff 55%, #b5e6ff 78%, #88d658 78%, #63b936 100%);
+            min-height: 100vh;
+            position: relative;
+        }
+
+        /* Clouds animation */
+        .cloud {
+            position: absolute;
+            background: rgba(255, 255, 255, 0.7);
+            border-radius: 50px;
+            pointer-events: none;
+        }
+        .cloud::after, .cloud::before {
+            content: '';
+            position: absolute;
+            background: inherit;
+            border-radius: 50%;
+        }
+
+        /* 3D Button / Block Styles */
+        .block-btn {
+            transition: transform 0.15s cubic-bezier(0.34, 1.56, 0.64, 1), box-shadow 0.15s;
+            cursor: pointer;
+            position: relative;
+        }
+        .block-btn:active {
+            transform: translateY(4px) scale(0.95);
+        }
+        .block-btn:hover {
+            transform: translateY(-2px) scale(1.03);
+        }
+
+        .color-teal {
+            background: linear-gradient(180deg, #1cbec2 0%, #0d929b 100%);
+            box-shadow: 0 5px 0 #07646b, 0 8px 15px rgba(0,0,0,0.15);
+            border: 2px solid #5ee2e6;
+        }
+        .color-red {
+            background: linear-gradient(180deg, #f45d75 0%, #d42a47 100%);
+            box-shadow: 0 5px 0 #94162c, 0 8px 15px rgba(0,0,0,0.15);
+            border: 2px solid #ff99a9;
+        }
+        .color-blue {
+            background: linear-gradient(180deg, #3b82f6 0%, #1d4ed8 100%);
+            box-shadow: 0 5px 0 #1e3a8a, 0 8px 15px rgba(0,0,0,0.15);
+            border: 2px solid #93c5fd;
+        }
+        .color-purple {
+            background: linear-gradient(180deg, #a855f7 0%, #7e22ce 100%);
+            box-shadow: 0 5px 0 #581c87, 0 8px 15px rgba(0,0,0,0.15);
+            border: 2px solid #d8b4fe;
+        }
+        .color-orange {
+            background: linear-gradient(180deg, #fb923c 0%, #ea580c 100%);
+            box-shadow: 0 5px 0 #9a3412, 0 8px 15px rgba(0,0,0,0.15);
+            border: 2px solid #fed7aa;
+        }
+
+        /* Scale Beam Physics Transition */
+        #scale-beam-group {
+            transform-origin: 200px 60px;
+            transition: transform 0.8s cubic-bezier(0.34, 1.56, 0.64, 1);
+        }
+        /* Keep pans upright while beam tilts */
+        .scale-pan-group {
+            transition: transform 0.8s cubic-bezier(0.34, 1.56, 0.64, 1);
+        }
+
+        /* Drop Zone Pulse */
+        .drop-zone {
+            border: 3px dashed #38bdf8;
+            background: rgba(255, 255, 255, 0.9);
+            transition: all 0.2s ease;
+        }
+        .drop-zone.highlight {
+            border-color: #f59e0b;
+            background: #fef3c7;
+            transform: scale(1.08);
+        }
+        .drop-zone.filled {
+            border-style: solid;
+            border-color: #ffffff;
+        }
+
+        /* Tab Switcher */
+        .tab-active {
+            background: linear-gradient(180deg, #2563eb 0%, #1d4ed8 100%);
+            color: white;
+            box-shadow: 0 4px 10px rgba(29, 78, 216, 0.3);
+        }
+
+        /* Shake animation for wrong answer */
+        @keyframes shake {
+            0%, 100% { transform: translateX(0); }
+            20%, 60% { transform: translateX(-6px); }
+            40%, 80% { transform: translateX(6px); }
+        }
+        .animate-shake {
+            animation: shake 0.4s ease-in-out;
+        }
+
+        /* Bounce animation for celebration */
+        @keyframes bounce-pop {
+            0%, 100% { transform: scale(1); }
+            50% { transform: scale(1.12); }
+        }
+        .animate-pop {
+            animation: bounce-pop 0.5s ease-in-out;
+        }
+
+        /* Floating Confetti */
+        .confetti {
+            position: fixed;
+            width: 10px;
+            height: 10px;
+            pointer-events: none;
+            z-index: 100;
+            animation: fall 1.8s linear forwards;
+        }
+        @keyframes fall {
+            0% { transform: translateY(-20vh) rotate(0deg); opacity: 1; }
+            100% { transform: translateY(110vh) rotate(720deg); opacity: 0; }
+        }
+
+        /* Drag Ghost Element */
+        #drag-ghost {
+            position: fixed;
+            pointer-events: none;
+            z-index: 9999;
+            transform: translate(-50%, -50%) scale(1.1);
+            opacity: 0.92;
+            display: none;
+        }
+    </style>
+</head>
+<body class="game-bg flex flex-col items-center justify-between text-slate-800">
+
+    <!-- Decorative Clouds -->
+    <div class="cloud w-24 h-8 top-16 right-8 opacity-70"></div>
+    <div class="cloud w-32 h-10 top-32 left-6 opacity-60"></div>
+
+    <!-- Top Header Container -->
+    <header class="w-full max-w-md px-4 pt-3 pb-2 z-20 flex flex-col gap-3">
+        <!-- Title & Controls Bar -->
+        <div class="flex items-center justify-between">
+            <div class="flex items-center gap-2">
+                <!-- Scale Icon SVG -->
+                <div class="bg-white/90 p-1.5 rounded-xl shadow-sm border border-sky-200">
+                    <svg class="w-6 h-6 text-amber-500" viewBox="0 0 24 24" fill="currentColor">
+                        <path d="M12 2a1 1 0 0 1 1 1v1.07c3.39.49 6 3.39 6 6.93 0 .34-.03.67-.08 1h-2.02c.06-.32.1-.66.1-1 0-2.42-1.72-4.44-4-4.9V19h4a1 1 0 1 1 0 2H7a1 1 0 1 1 0-2h4V6.1c-2.28.46-4 2.48-4 4.9 0 .34.04.68.1 1H5.08A7.016 7.016 0 0 1 5 11c0-3.54 2.61-6.44 6-6.93V3a1 1 0 0 1 1-1zm-7 9l-3 6h6l-3-6zm14 0l-3 6h6l-3-6z"/>
+                    </svg>
+                </div>
+                <h1 class="text-xl sm:text-2xl font-black text-slate-900 tracking-tight">ميزان الضرب</h1>
+            </div>
+
+            <div class="flex items-center gap-2">
+                <button id="btn-sound" onclick="toggleSound()" class="w-10 h-10 bg-white/90 rounded-full shadow border border-sky-200 flex items-center justify-center text-sky-800 hover:bg-white transition" aria-label="الصوت">
+                    <svg id="icon-sound-on" class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M11 5L6 9H2v6h4l5 4V5zM15.54 8.46a5 5 0 010 7.07M19.07 4.93a10 10 0 010 14.14"/></svg>
+                    <svg id="icon-sound-off" class="w-5 h-5 hidden text-slate-400" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M11 5L6 9H2v6h4l5 4V5zM23 9l-6 6M17 9l6 6"/></svg>
+                </button>
+                <button onclick="showHelpModal()" class="w-10 h-10 bg-white/90 rounded-full shadow border border-sky-200 flex items-center justify-center text-sky-800 font-bold text-lg hover:bg-white transition" aria-label="مساعدة">
+                    ؟
+                </button>
+            </div>
+        </div>
+
+        <!-- Mode Switcher (Challenges vs Free Play) -->
+        <div class="bg-slate-200/80 backdrop-blur p-1.5 rounded-full flex shadow-inner">
+            <button id="tab-challenges" onclick="switchMode('challenges')" class="flex-1 py-2 px-3 rounded-full text-sm sm:text-base font-bold flex items-center justify-center gap-2 transition tab-active">
+                <svg class="w-4 h-4" fill="currentColor" viewBox="0 0 24 24"><path d="M4 2v20h2v-8h12l-2-5 2-5H6V2H4z"/></svg>
+                التحدّيات
+            </button>
+            <button id="tab-free" onclick="switchMode('free')" class="flex-1 py-2 px-3 rounded-full text-sm sm:text-base font-bold text-slate-700 flex items-center justify-center gap-2 transition hover:text-slate-900">
+                <svg class="w-4 h-4" fill="currentColor" viewBox="0 0 24 24"><path d="M21 6H3c-1.1 0-2 .9-2 2v8c0 1.1.9 2 2 2h18c1.1 0 2-.9 2-2V8c0-1.1-.9-2-2-2zm-10 7H8v3H6v-3H3v-2h3V8h2v3h3v2zm4.5 2c-.83 0-1.5-.67-1.5-1.5s.67-1.5 1.5-1.5 1.5.67 1.5 1.5-.67 1.5-1.5 1.5zm4-3c-.83 0-1.5-.67-1.5-1.5S18.67 9 19.5 9s1.5.67 1.5 1.5-.67 1.5-1.5 1.5z"/></svg>
+                اللعب الحرّ
+            </button>
+        </div>
+
+        <!-- Stats Badges -->
+        <div class="flex items-center justify-between mt-1">
+            <!-- Stars Counter -->
+            <div class="bg-white/95 px-4 py-1.5 rounded-full shadow-md border-2 border-amber-300 flex items-center gap-2">
+                <svg class="w-6 h-6 text-amber-400 drop-shadow-sm" fill="currentColor" viewBox="0 0 24 24"><path d="M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z"/></svg>
+                <span id="score-text" class="font-black text-xl text-slate-800">٠</span>
+            </div>
+
+            <!-- Challenge Progress Badge -->
+            <div id="progress-badge" class="bg-white/95 px-4 py-1.5 rounded-full shadow-md border-2 border-sky-200 flex items-center gap-2 text-sm sm:text-base font-bold text-slate-800">
+                <span class="text-sky-600">⊞</span>
+                <span id="progress-text">التحدّي ١ من ١٠</span>
+            </div>
+        </div>
+    </header>
+
+    <!-- Main Game Area -->
+    <main class="w-full max-w-md flex-1 flex flex-col items-center justify-between px-2 pb-16 z-10 relative">
+        
+        <!-- Question Prompt -->
+        <div class="text-center mt-1 mb-2 px-3">
+            <h2 class="text-2xl sm:text-3xl font-black text-slate-900 drop-shadow-sm">ما العدد الناقص؟</h2>
+            <p class="text-sm sm:text-base font-bold text-slate-800/90 mt-1">اسحب أو اضغط على العدد المناسب لتوازن الكفّتين!</p>
+        </div>
+
+        <!-- Balance Scale Visual Stage -->
+        <div class="w-full relative flex flex-col items-center justify-center flex-1 min-h-[265px] sm:min-h-[295px] overflow-visible">
+            
+            <!-- The Scale Stand (SVG with embedded foreignObject containers inside each pan) -->
+            <svg class="w-full max-w-[380px] h-auto overflow-visible drop-shadow-xl" viewBox="0 0 400 260">
+                <!-- Base Pedestal -->
+                <path d="M120 245 L280 245 L270 230 L130 230 Z" fill="#0284c7" stroke="#0369a1" stroke-width="2"/>
+                <rect x="145" y="220" width="110" height="12" rx="6" fill="#f59e0b" stroke="#b45309" stroke-width="1.5"/>
+                <!-- Central Pillar -->
+                <path d="M180 220 L190 60 L210 60 L220 220 Z" fill="url(#pillarGrad)" stroke="#0369a1" stroke-width="2"/>
+                <!-- Star on Pillar -->
+                <path d="M200 140 l3.5 7 7.5 1-5.5 5 1.5 7.5-7-3.5-7 3.5 1.5-7.5-5.5-5 7.5-1z" fill="#fbbf24" stroke="#b45309" stroke-width="1"/>
+
+                <!-- Rotating Beam & Pans Group -->
+                <g id="scale-beam-group">
+                    <!-- Main Beam Bar -->
+                    <rect x="45" y="52" width="310" height="16" rx="8" fill="url(#beamGrad)" stroke="#0369a1" stroke-width="2"/>
+                    <!-- Tick marks on beam -->
+                    <g stroke="rgba(255,255,255,0.6)" stroke-width="2">
+                        <line x1="85" y1="54" x2="85" y2="66"/>
+                        <line x1="115" y1="54" x2="115" y2="66"/>
+                        <line x1="145" y1="54" x2="145" y2="66"/>
+                        <line x1="255" y1="54" x2="255" y2="66"/>
+                        <line x1="285" y1="54" x2="285" y2="66"/>
+                        <line x1="315" y1="54" x2="315" y2="66"/>
+                    </g>
+
+                    <!-- Left Hook & Pan Group (Visually LEFT pan: holds the Product / Right equation) -->
+                    <g id="left-pan-pivot" transform="translate(65, 60)">
+                        <g id="left-pan-group" class="scale-pan-group">
+                            <!-- Strings -->
+                            <line x1="0" y1="0" x2="-55" y2="105" stroke="#eab308" stroke-width="3"/>
+                            <line x1="0" y1="0" x2="55" y2="105" stroke="#eab308" stroke-width="3"/>
+                            <!-- Embedded Equation Container centered strictly on Left Pan dish -->
+                            <foreignObject x="-68" y="48" width="136" height="54" style="overflow: visible;">
+                                <div xmlns="http://www.w3.org/1999/xhtml" id="right-eq-container" class="w-full h-full flex items-end justify-center pb-1 gap-0 bg-transparent" style="direction: rtl;">
+                                    <!-- Dynamically filled by JS -->
+                                </div>
+                            </foreignObject>
+                            <!-- Pan Dish -->
+                            <path d="M-68 105 Q0 130 68 105 Z" fill="url(#panGrad)" stroke="#b45309" stroke-width="2"/>
+                            <rect x="-65" y="100" width="130" height="8" rx="4" fill="#fbbf24" stroke="#b45309" stroke-width="1.5"/>
+                            <!-- Total Badge on Left Pan -->
+                            <rect x="-26" y="118" width="52" height="22" rx="11" fill="#ffffff" stroke="#cbd5e1" stroke-width="2"/>
+                            <text id="left-total-text" x="0" y="134" text-anchor="middle" font-size="14" font-weight="900" fill="#1e293b">؟</text>
+                        </g>
+                    </g>
+
+                    <!-- Right Hook & Pan Group (Visually RIGHT pan: holds the Factors / Left equation) -->
+                    <g id="right-pan-pivot" transform="translate(335, 60)">
+                        <g id="right-pan-group" class="scale-pan-group">
+                            <!-- Strings -->
+                            <line x1="0" y1="0" x2="-55" y2="105" stroke="#eab308" stroke-width="3"/>
+                            <line x1="0" y1="0" x2="55" y2="105" stroke="#eab308" stroke-width="3"/>
+                            <!-- Embedded Equation Container centered strictly on Right Pan dish -->
+                            <foreignObject x="-68" y="48" width="136" height="54" style="overflow: visible;">
+                                <div xmlns="http://www.w3.org/1999/xhtml" id="left-eq-container" class="w-full h-full flex items-end justify-center pb-1 gap-0 bg-transparent" style="direction: rtl;">
+                                    <!-- Dynamically filled by JS -->
+                                </div>
+                            </foreignObject>
+                            <!-- Pan Dish -->
+                            <path d="M-68 105 Q0 130 68 105 Z" fill="url(#panGrad)" stroke="#b45309" stroke-width="2"/>
+                            <rect x="-65" y="100" width="130" height="8" rx="4" fill="#fbbf24" stroke="#b45309" stroke-width="1.5"/>
+                            <!-- Total Badge on Right Pan -->
+                            <rect x="-26" y="118" width="52" height="22" rx="11" fill="#ffffff" stroke="#cbd5e1" stroke-width="2"/>
+                            <text id="right-total-text" x="0" y="134" text-anchor="middle" font-size="14" font-weight="900" fill="#1e293b">٢٤</text>
+                        </g>
+                    </g>
+
+                    <!-- Pivot Circles -->
+                    <circle cx="65" cy="60" r="8" fill="#fbbf24" stroke="#b45309" stroke-width="2"/>
+                    <circle cx="335" cy="60" r="8" fill="#fbbf24" stroke="#b45309" stroke-width="2"/>
+                </g>
+
+                <!-- Center Hub with = / ≠ sign -->
+                <circle cx="200" cy="60" r="22" fill="#fbbf24" stroke="#b45309" stroke-width="3"/>
+                <circle cx="200" cy="60" r="16" fill="#ffffff"/>
+                <text id="equality-sign" x="200" y="67" text-anchor="middle" font-size="24" font-weight="900" fill="#e11d48">≠</text>
+
+                <!-- SVG Gradients -->
+                <defs>
+                    <linearGradient id="pillarGrad" x1="0" y1="0" x2="1" y2="0">
+                        <stop offset="0%" stop-color="#38bdf8"/>
+                        <stop offset="50%" stop-color="#0ea5e9"/>
+                        <stop offset="100%" stop-color="#0284c7"/>
+                    </linearGradient>
+                    <linearGradient id="beamGrad" x1="0" y1="0" x2="0" y2="1">
+                        <stop offset="0%" stop-color="#38bdf8"/>
+                        <stop offset="100%" stop-color="#0284c7"/>
+                    </linearGradient>
+                    <linearGradient id="panGrad" x1="0" y1="0" x2="0" y2="1">
+                        <stop offset="0%" stop-color="#fde047"/>
+                        <stop offset="100%" stop-color="#f59e0b"/>
+                    </linearGradient>
+                </defs>
+            </svg>
+
+            <!-- Cute Fox Mascot SVG -->
+            <div class="absolute -bottom-2 left-2 w-16 h-16 sm:w-20 sm:h-20 pointer-events-none drop-shadow-md">
+                <svg viewBox="0 0 100 100">
+                    <!-- Tail -->
+                    <path d="M25 80 Q5 65 15 45 Q28 55 32 75 Z" fill="#f97316"/>
+                    <path d="M15 45 Q20 50 18 56 Q12 52 15 45 Z" fill="#fff"/>
+                    <!-- Body -->
+                    <ellipse cx="52" cy="74" rx="18" ry="20" fill="#ea580c"/>
+                    <ellipse cx="52" cy="77" rx="11" ry="13" fill="#ffedd5"/>
+                    <!-- Head -->
+                    <circle cx="52" cy="46" r="21" fill="#f97316"/>
+                    <!-- Ears -->
+                    <path d="M35 34 L30 14 L46 28 Z" fill="#f97316"/>
+                    <path d="M35 30 L33 19 L42 28 Z" fill="#fed7aa"/>
+                    <path d="M69 34 L74 14 L58 28 Z" fill="#f97316"/>
+                    <path d="M69 30 L71 19 L62 28 Z" fill="#fed7aa"/>
+                    <!-- Cheeks -->
+                    <path d="M31 46 Q42 66 52 57 Q62 66 73 46 Q62 51 52 51 Q42 51 31 46 Z" fill="#fff7ed"/>
+                    <!-- Eyes -->
+                    <circle cx="43" cy="43" r="3.5" fill="#1e293b"/>
+                    <circle cx="44" cy="41.8" r="1.2" fill="#fff"/>
+                    <circle cx="61" cy="43" r="3.5" fill="#1e293b"/>
+                    <circle cx="62" cy="41.8" r="1.2" fill="#fff"/>
+                    <!-- Nose & Smile -->
+                    <ellipse cx="52" cy="50" rx="3" ry="2" fill="#1e293b"/>
+                    <path d="M47 54 Q52 58 57 54" stroke="#1e293b" stroke-width="1.8" fill="none" stroke-linecap="round"/>
+                    <!-- Scarf -->
+                    <path d="M38 61 Q52 67 66 61 L64 68 Q52 73 40 68 Z" fill="#14b8a6"/>
+                </svg>
+            </div>
+        </div>
+
+        <!-- Hint Message Box (Shown when Hint is clicked or feedback) -->
+        <div id="feedback-box" class="w-full max-w-sm bg-white/95 border-2 border-amber-300 rounded-2xl px-4 py-2 text-center shadow-lg mb-3 hidden transition-all">
+            <p id="feedback-text" class="text-sm sm:text-base font-bold text-slate-800"></p>
+        </div>
+
+        <!-- Bottom Controls Dock -->
+        <div class="w-full flex items-center justify-between gap-1.5 sm:gap-2 px-1">
+            <!-- Reset / Replay Button -->
+            <button onclick="resetCurrentQuestion()" class="flex-shrink-0 flex flex-col items-center justify-center bg-white/95 hover:bg-white w-14 h-[72px] sm:w-16 sm:h-20 rounded-2xl shadow-lg border-2 border-slate-200 active:scale-95 transition">
+                <svg class="w-5 h-5 sm:w-6 sm:h-6 text-sky-700 mb-1" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"/></svg>
+                <span class="text-[11px] sm:text-xs font-extrabold text-slate-700">إعادة</span>
+            </button>
+
+            <!-- Answer Choices Tray -->
+            <div id="choices-tray" class="flex-1 min-w-0 bg-[#fdf6ec] p-1.5 sm:p-2.5 rounded-3xl shadow-xl border-4 border-[#f3e5cf] flex items-center justify-around gap-1 sm:gap-2">
+                <!-- Choices injected by JS -->
+            </div>
+
+            <!-- Hint Button -->
+            <button onclick="showHint()" class="flex-shrink-0 flex flex-col items-center justify-center bg-white/95 hover:bg-white w-14 h-[72px] sm:w-16 sm:h-20 rounded-2xl shadow-lg border-2 border-amber-200 active:scale-95 transition">
+                <svg class="w-5 h-5 sm:w-6 sm:h-6 text-amber-500 mb-1" fill="currentColor" viewBox="0 0 24 24"><path d="M9 21c0 .55.45 1 1 1h4c.55 0 1-.45 1-1v-1H9v1zm3-19C8.14 2 5 5.14 5 9c0 2.38 1.19 4.47 3 5.74V17c0 .55.45 1 1 1h6c.55 0 1-.45 1-1v-2.26c1.81-1.27 3-3.36 3-5.74 0-3.86-3.14-7-7-7z"/></svg>
+                <span class="text-[11px] sm:text-xs font-extrabold text-slate-700">تلميح</span>
+            </button>
+        </div>
+
+        <!-- Teacher Credit -->
+        <footer class="w-full text-center mt-3 mb-2">
+            <p class="text-sm font-extrabold text-white drop-shadow-md">أ/ فاطمة شنيمر</p>
+        </footer>
+    </main>
+
+    <!-- Drag Ghost Element -->
+    <div id="drag-ghost" class="w-12 h-12 rounded-xl flex items-center justify-center text-white font-black text-2xl shadow-2xl"></div>
+
+    <!-- Help Modal -->
+    <div id="help-modal" class="fixed inset-0 bg-slate-900/50 backdrop-blur-sm z-50 hidden flex items-center justify-center p-4">
+        <div class="bg-white rounded-3xl max-w-sm w-full p-6 shadow-2xl border-4 border-sky-200 text-center">
+            <h3 class="text-2xl font-black text-sky-700 mb-3">الخاصية التجميعية في الضرب</h3>
+            <p class="text-slate-700 font-bold text-base leading-relaxed mb-4">
+                عند ضرب ثلاثة أعداد، فإن طريقة تجميع الأعداد داخل الأقواس لا تغيّر ناتج الضرب أبداً!
+            </p>
+            <div class="bg-sky-50 rounded-2xl p-3 mb-5 font-black text-lg text-sky-900 border border-sky-200" dir="ltr">
+                (٢ × ٣) × ٤ = ٢ × (٣ × ٤)
+            </div>
+            <p class="text-sm text-slate-600 font-bold mb-5">
+                اسحب العدد الصحيح وضعه في المربع الفارغ أو اضغط عليه مباشرة لتوازن الكفتين.
+            </p>
+            <button onclick="closeHelpModal()" class="w-full py-3 bg-sky-500 hover:bg-sky-600 text-white font-black rounded-2xl shadow-md transition">
+                فهمت، لنلعب!
+            </button>
+        </div>
+    </div>
+
+    <!-- Victory Modal (End of Challenges) -->
+    <div id="victory-modal" class="fixed inset-0 bg-slate-900/50 backdrop-blur-sm z-50 hidden flex items-center justify-center p-4">
+        <div class="bg-white rounded-3xl max-w-sm w-full p-6 shadow-2xl border-4 border-amber-300 text-center">
+            <div class="text-6xl mb-2">🏆</div>
+            <h3 class="text-2xl font-black text-amber-600 mb-2">أحسنت يا بطل!</h3>
+            <p class="text-slate-700 font-bold text-base mb-4">
+                لقد أتممت جميع تحدّيات الخاصية التجميعية في الضرب بنجاح!
+            </p>
+            <div class="bg-amber-50 rounded-2xl p-3 mb-5 border border-amber-200">
+                <span class="text-slate-600 font-bold">مجموع النجوم:</span>
+                <span id="final-score" class="text-2xl font-black text-amber-600 mr-2">١٠</span>
+            </div>
+            <button onclick="restartChallenges()" class="w-full py-3 bg-amber-500 hover:bg-amber-600 text-white font-black rounded-2xl shadow-md transition mb-2">
+                إعادة التحدّيات
+            </button>
+            <button onclick="switchMode('free'); closeVictoryModal();" class="w-full py-2.5 bg-sky-100 hover:bg-sky-200 text-sky-800 font-bold rounded-2xl transition">
+                الانتقال إلى اللعب الحرّ
+            </button>
+        </div>
+    </div>
+
+    <script>
+        /* --- Utility: Arabic-Indic Digits Converter --- */
+        const toArabicDigits = (num) => {
+            return String(num).replace(/\d/g, d => '٠١٢٣٤٥٦٧٨٩'[d]);
+        };
+
+        /* --- Audio Engine using Tone.js --- */
+        let soundEnabled = true;
+        let synth = null;
+
+        function initAudio() {
+            if (!synth && typeof Tone !== 'undefined') {
+                synth = new Tone.PolySynth(Tone.Synth).toDestination();
+            }
+        }
+
+        function playSound(type) {
+            if (!soundEnabled) return;
+            try {
+                initAudio();
+                if (Tone.context.state !== 'running') {
+                    Tone.context.resume();
+                }
+                const now = Tone.now();
+                if (type === 'click') {
+                    synth.triggerAttackRelease("C5", "0.08", now);
+                } else if (type === 'correct') {
+                    synth.triggerAttackRelease(["C5", "E5", "G5"], "0.2", now);
+                    synth.triggerAttackRelease("C6", "0.35", now + 0.15);
+                } else if (type === 'wrong') {
+                    synth.triggerAttackRelease("A2", "0.2", now);
+                    synth.triggerAttackRelease("G2", "0.25", now + 0.12);
+                } else if (type === 'hint') {
+                    synth.triggerAttackRelease("E5", "0.15", now);
+                    synth.triggerAttackRelease("A5", "0.2", now + 0.1);
+                }
+            } catch (e) {
+                console.warn("Audio skipped:", e);
+            }
+        }
+
+        function toggleSound() {
+            soundEnabled = !soundEnabled;
+            document.getElementById('icon-sound-on').classList.toggle('hidden', !soundEnabled);
+            document.getElementById('icon-sound-off').classList.toggle('hidden', soundEnabled);
+        }
+
+        /* --- Game Data: Associative Property & Product Balance --- */
+        // Supports two types of questions:
+        // 1. 'product': Factors on one pan (left), product on the other (right) (e.g., □ × 2 × 2 = 24)
+        // 2. 'associative': (a × b) × c = a × (b × c)
+        const challengeQuestions = [
+            // المثال من رسمة الدفتر (٢٤ في الكفة اليمنى، و □ × ٢ × ٢ في الكفة اليسرى):
+            { type: 'product', a: 6, b: 2, c: 2, missingIndex: 0, missingSide: 'left' }, // □ × ٢ × ٢ = ٢٤
+            // الجمل المضافة سابقاً من الصور:
+            { type: 'product', a: 5, b: 2, c: 3, missingIndex: 0, missingSide: 'left' }, // □ × ٢ × ٣ = ٣٠
+            { type: 'product', a: 6, b: 2, c: 3, missingIndex: 1, missingSide: 'left' }, // ٦ × □ × ٣ = ٣٦
+            { type: 'product', a: 4, b: 2, c: 5, missingIndex: 2, missingSide: 'left' }, // ٤ × ٢ × □ = ٤٠
+            { type: 'product', a: 3, b: 2, c: 4, missingIndex: 1, missingSide: 'left' }, // ٣ × □ × ٤ = ٢٤
+            // مسائل الخاصية التجميعية بالأقواس:
+            { type: 'associative', a: 2, b: 3, c: 4, missingSide: 'left', missingIndex: 0 },
+            { type: 'associative', a: 3, b: 2, c: 5, missingSide: 'right', missingIndex: 2 },
+            { type: 'associative', a: 4, b: 2, c: 3, missingSide: 'left', missingIndex: 1 },
+            { type: 'associative', a: 5, b: 3, c: 2, missingSide: 'right', missingIndex: 0 },
+            { type: 'associative', a: 2, b: 4, c: 3, missingSide: 'left', missingIndex: 2 },
+        ];
+
+        const btnColors = ['color-red', 'color-blue', 'color-purple', 'color-orange'];
+
+        /* --- Game State --- */
+        let mode = 'challenges'; // 'challenges' | 'free'
+        let currentIndex = 0;
+        let score = 0;
+        let currentQ = null;
+        let isAnswered = false;
+        let draggedValue = null;
+        let draggedColor = '';
+        let groupedIndices = new Set(); // لتتبع الأرقام التي ضغط عليها المتعلم لتجميعها بالأقواس
+
+        /* --- Initialize Game --- */
+        window.onload = () => {
+            loadQuestion();
+            setupDragAndTouchListeners();
+        };
+
+        function switchMode(newMode) {
+            playSound('click');
+            mode = newMode;
+            const tabChal = document.getElementById('tab-challenges');
+            const tabFree = document.getElementById('tab-free');
+            const progressBadge = document.getElementById('progress-badge');
+
+            if (mode === 'challenges') {
+                tabChal.classList.add('tab-active');
+                tabChal.classList.remove('text-slate-700');
+                tabFree.classList.remove('tab-active');
+                tabFree.classList.add('text-slate-700');
+                progressBadge.classList.remove('hidden');
+                currentIndex = 0;
+                score = 0;
+            } else {
+                tabFree.classList.add('tab-active');
+                tabFree.classList.remove('text-slate-700');
+                tabChal.classList.remove('tab-active');
+                tabChal.classList.add('text-slate-700');
+                progressBadge.classList.add('hidden');
+            }
+            updateScoreUI();
+            loadQuestion();
+        }
+
+        function generateRandomQuestion() {
+            const nums = [2, 3, 4, 5, 6];
+            const a = nums[Math.floor(Math.random() * nums.length)];
+            let b = nums[Math.floor(Math.random() * nums.length)];
+            let c = nums[Math.floor(Math.random() * nums.length)];
+            const missingSide = Math.random() > 0.5 ? 'left' : 'right';
+            const missingIndex = Math.floor(Math.random() * 3);
+            return { a, b, c, missingSide, missingIndex };
+        }
+
+        function getMissingAnswer(q) {
+            if (q.missingIndex === 0) return q.a;
+            if (q.missingIndex === 1) return q.b;
+            return q.c;
+        }
+
+        function generateChoices(correctVal) {
+            const choices = new Set([correctVal]);
+            while (choices.size < 4) {
+                let candidate = correctVal + (Math.floor(Math.random() * 5) - 2);
+                if (candidate > 0 && candidate <= 9 && candidate !== correctVal) {
+                    choices.add(candidate);
+                } else {
+                    choices.add(Math.floor(Math.random() * 7) + 2);
+                }
+            }
+            return Array.from(choices).sort(() => Math.random() - 0.5);
+        }
+
+        function loadQuestion() {
+            isAnswered = false;
+            groupedIndices.clear();
+            hideFeedback();
+
+            if (mode === 'challenges') {
+                if (currentIndex >= challengeQuestions.length) {
+                    showVictoryModal();
+                    return;
+                }
+                currentQ = challengeQuestions[currentIndex];
+                document.getElementById('progress-text').textContent = `التحدّي ${toArabicDigits(currentIndex + 1)} من ${toArabicDigits(challengeQuestions.length)}`;
+            } else {
+                currentQ = generateRandomQuestion();
+            }
+
+            renderScale();
+            renderChoices();
+            tiltScale(currentQ.missingSide === 'left' ? -8 : 8, false);
+        }
+
+        function renderEquationSide(side, a, b, c, isMissingSide, missingIdx) {
+            const container = document.getElementById(side === 'left' ? 'left-eq-container' : 'right-eq-container');
+            container.innerHTML = '';
+
+            // Helper to build a number tile
+            const makeTile = (val, isMissing, isLarge = false, factorIndex = -1) => {
+                if (isMissing) {
+                    const slot = document.createElement('div');
+                    slot.id = 'drop-slot';
+                    slot.className = 'drop-zone w-6 h-6 sm:w-7 sm:h-7 rounded-lg flex items-center justify-center font-black text-xs sm:text-sm text-sky-700 shadow-inner flex-shrink-0';
+                    slot.textContent = '؟';
+                    return slot;
+                } else {
+                    const tile = document.createElement('div');
+                    const isGrouped = factorIndex !== -1 && groupedIndices.has(factorIndex);
+                    const sizeClass = isLarge ? 'px-3 h-9 text-lg sm:text-xl' : 'w-6 h-6 sm:w-7 sm:h-7 text-xs sm:text-sm';
+                    const colorClass = isGrouped ? 'color-orange ring-2 ring-yellow-300 scale-105' : 'color-teal';
+                    tile.className = `${colorClass} ${sizeClass} rounded-lg flex items-center justify-center font-black text-white shadow flex-shrink-0 transition-all cursor-pointer`;
+                    tile.textContent = toArabicDigits(val);
+
+                    // السماح للمتعلم بالضغط على الأرقام المعلومة لتلوينها وإظهار الأقواس حولها
+                    if (currentQ.type === 'product' && factorIndex !== -1) {
+                        tile.title = 'اضغط لتجميع العددين معاً';
+                        tile.addEventListener('click', () => {
+                            if (isAnswered) return;
+                            playSound('click');
+                            if (groupedIndices.has(factorIndex)) {
+                                groupedIndices.delete(factorIndex);
+                            } else {
+                                groupedIndices.add(factorIndex);
+                            }
+                            renderScale();
+
+                            // إذا قام المتعلم بتحديد العددين المعلومين معاً، نعرض له ناتج ضربهما
+                            if (groupedIndices.size === 2) {
+                                const vals = [currentQ.a, currentQ.b, currentQ.c];
+                                const idxs = Array.from(groupedIndices);
+                                const p = vals[idxs[0]] * vals[idxs[1]];
+                                const total = currentQ.a * currentQ.b * currentQ.c;
+                                showFeedback(`أحسنت! (${toArabicDigits(vals[idxs[0]])} × ${toArabicDigits(vals[idxs[1]])}) = ${toArabicDigits(p)}. الآن: ما العدد الذي نضربه في ${toArabicDigits(p)} ليصبح الناتج ${toArabicDigits(total)}؟`, 'hint');
+                            }
+                        });
+                    }
+                    return tile;
+                }
+            };
+
+            const makeOp = (txt, isBracket = false) => {
+                const span = document.createElement('span');
+                span.className = isBracket
+                    ? 'font-black text-slate-900 text-xl sm:text-2xl px-[2px] leading-none drop-shadow-sm'
+                    : 'font-black text-slate-900 text-xs sm:text-sm px-[2px] leading-none';
+                span.textContent = txt;
+                return span;
+            };
+
+            // If type is 'product': Total product on right pan (e.g., 24), Factors on left pan (e.g., □ × 2 × 2)
+            if (currentQ.type === 'product') {
+                if (side === 'left') {
+                    const factors = [a, b, c];
+                    const hasPair = groupedIndices.size === 2;
+                    const firstSelected = hasPair ? Math.min(...groupedIndices) : -1;
+                    const lastSelected = hasPair ? Math.max(...groupedIndices) : -1;
+
+                    factors.forEach((val, idx) => {
+                        if (hasPair && idx === firstSelected) {
+                            container.appendChild(makeOp('(', true));
+                        }
+                        container.appendChild(makeTile(val, missingIdx === idx, false, idx));
+                        if (hasPair && idx === lastSelected) {
+                            container.appendChild(makeOp(')', true));
+                        }
+                        if (idx < 2) {
+                            container.appendChild(makeOp('×'));
+                        }
+                    });
+                } else {
+                    const total = a * b * c;
+                    container.appendChild(makeTile(total, false, true));
+                }
+                return;
+            }
+
+            // Grouping: Left side is (a × b) × c , Right side is a × (b × c)
+            if (side === 'left') {
+                container.appendChild(makeOp('('));
+                container.appendChild(makeTile(a, isMissingSide && missingIdx === 0));
+                container.appendChild(makeOp('×'));
+                container.appendChild(makeTile(b, isMissingSide && missingIdx === 1));
+                container.appendChild(makeOp(')'));
+                container.appendChild(makeOp('×'));
+                container.appendChild(makeTile(c, isMissingSide && missingIdx === 2));
+            } else {
+                container.appendChild(makeTile(a, isMissingSide && missingIdx === 0));
+                container.appendChild(makeOp('×'));
+                container.appendChild(makeOp('('));
+                container.appendChild(makeTile(b, isMissingSide && missingIdx === 1));
+                container.appendChild(makeOp('×'));
+                container.appendChild(makeTile(c, isMissingSide && missingIdx === 2));
+                container.appendChild(makeOp(')'));
+            }
+        }
+
+        function renderScale() {
+            const { a, b, c, missingSide, missingIndex } = currentQ;
+            const total = a * b * c;
+
+            // Display equation blocks
+            renderEquationSide('left', a, b, c, missingSide === 'left', missingIndex);
+            renderEquationSide('right', a, b, c, missingSide === 'right', missingIndex);
+
+            // Display pan totals (synced with RTL layout: left-eq is on the right pan visually, right-eq is on the left pan visually)
+            if (missingSide === 'left') {
+                document.getElementById('right-total-text').textContent = '؟';
+                document.getElementById('left-total-text').textContent = toArabicDigits(total);
+            } else {
+                document.getElementById('right-total-text').textContent = toArabicDigits(total);
+                document.getElementById('left-total-text').textContent = '؟';
+            }
+
+            // Equality Sign
+            const eqSign = document.getElementById('equality-sign');
+            eqSign.textContent = '≠';
+            eqSign.setAttribute('fill', '#e11d48');
+        }
+
+        function tiltScale(angleDeg, isBalanced) {
+            const beamGroup = document.getElementById('scale-beam-group');
+            const leftPan = document.getElementById('left-pan-group');
+            const rightPan = document.getElementById('right-pan-group');
+
+            beamGroup.style.transform = `rotate(${angleDeg}deg)`;
+            // Counter-rotate pans (and their embedded foreignObject equations) so everything stays perfectly level & centered
+            leftPan.style.transform = `rotate(${-angleDeg}deg)`;
+            rightPan.style.transform = `rotate(${-angleDeg}deg)`;
+        }
+
+        function renderChoices() {
+            const tray = document.getElementById('choices-tray');
+            tray.innerHTML = '';
+            const correctAnswer = getMissingAnswer(currentQ);
+            const choices = generateChoices(correctAnswer);
+
+            choices.forEach((num, idx) => {
+                const colorClass = btnColors[idx % btnColors.length];
+                const btn = document.createElement('div');
+                btn.className = `block-btn choice-item ${colorClass} w-11 h-12 sm:w-14 sm:h-16 rounded-2xl flex items-center justify-center text-white font-black text-xl sm:text-3xl select-none`;
+                btn.textContent = toArabicDigits(num);
+                btn.dataset.value = num;
+                btn.dataset.color = colorClass;
+
+                // Click to answer directly (Accessibility & fast play)
+                btn.addEventListener('click', () => {
+                    if (!isAnswered && !isDragging) {
+                        checkAnswer(num, colorClass);
+                    }
+                });
+
+                tray.appendChild(btn);
+            });
+        }
+
+        /* --- Answer Validation --- */
+        function checkAnswer(selectedNum, colorClass) {
+            if (isAnswered) return;
+            const correct = getMissingAnswer(currentQ);
+            const slot = document.getElementById('drop-slot');
+
+            if (selectedNum === correct) {
+                isAnswered = true;
+                playSound('correct');
+
+                // Fill slot
+                if (slot) {
+                    slot.className = `filled ${colorClass} w-6 h-6 sm:w-7 sm:h-7 rounded-lg flex items-center justify-center font-black text-xs sm:text-sm text-white shadow animate-pop flex-shrink-0`;
+                    slot.textContent = toArabicDigits(selectedNum);
+                }
+
+                // Update total & balance scale
+                const total = currentQ.a * currentQ.b * currentQ.c;
+                document.getElementById('left-total-text').textContent = toArabicDigits(total);
+                document.getElementById('right-total-text').textContent = toArabicDigits(total);
+                const eqSign = document.getElementById('equality-sign');
+                eqSign.textContent = '=';
+                eqSign.setAttribute('fill', '#16a34a');
+
+                tiltScale(0, true);
+                score++;
+                updateScoreUI();
+                spawnConfetti();
+                showFeedback(`ممتاز! الكفتان متوازنتان لأن الناتج هو ${toArabicDigits(total)} في الطرفين.`, 'success');
+
+                setTimeout(() => {
+                    if (mode === 'challenges') {
+                        currentIndex++;
+                    }
+                    loadQuestion();
+                }, 1700);
+
+            } else {
+                playSound('wrong');
+                if (slot) {
+                    slot.classList.add('animate-shake');
+                    setTimeout(() => slot.classList.remove('animate-shake'), 400);
+                }
+                showFeedback('حاول مرة أخرى! تذكّر أن نفس الأعداد تتكرر في الكفتين.', 'error');
+            }
+        }
+
+        function updateScoreUI() {
+            document.getElementById('score-text').textContent = toArabicDigits(score);
+        }
+
+        function resetCurrentQuestion() {
+            playSound('click');
+            loadQuestion();
+        }
+
+        function showHint() {
+            playSound('hint');
+            const correct = getMissingAnswer(currentQ);
+            if (currentQ.type === 'product') {
+                const factors = [currentQ.a, currentQ.b, currentQ.c];
+                const known = factors.filter((_, idx) => idx !== currentQ.missingIndex);
+                const prod = known[0] * known[1];
+                const total = currentQ.a * currentQ.b * currentQ.c;
+                showFeedback(`اضغط على ${toArabicDigits(known[0])} و ${toArabicDigits(known[1])} لتجميعهما: (${toArabicDigits(known[0])} × ${toArabicDigits(known[1])}) = ${toArabicDigits(prod)}. ما العدد الذي نضربه في ${toArabicDigits(prod)} ليساوي ${toArabicDigits(total)}؟`, 'hint');
+            } else {
+                showFeedback(`تلميح: قارن الأعداد في الكفّتين، العدد الناقص هو ${toArabicDigits(correct)}.`, 'hint');
+            }
+        }
+
+        function showFeedback(msg, type) {
+            const box = document.getElementById('feedback-box');
+            const text = document.getElementById('feedback-text');
+            box.classList.remove('hidden', 'border-amber-300', 'border-emerald-400', 'border-rose-400');
+            if (type === 'success') box.classList.add('border-emerald-400');
+            else if (type === 'error') box.classList.add('border-rose-400');
+            else box.classList.add('border-amber-300');
+            text.textContent = msg;
+        }
+
+        function hideFeedback() {
+            document.getElementById('feedback-box').classList.add('hidden');
+        }
+
+        /* --- Drag & Drop (Mouse + Touch Support) --- */
+        let isDragging = false;
+        let dragStartX = 0, dragStartY = 0;
+        const ghost = document.getElementById('drag-ghost');
+
+        function setupDragAndTouchListeners() {
+            const startDrag = (e, target) => {
+                if (isAnswered) return;
+                const item = target.closest('.choice-item');
+                if (!item) return;
+
+                const clientX = e.touches ? e.touches[0].clientX : e.clientX;
+                const clientY = e.touches ? e.touches[0].clientY : e.clientY;
+                dragStartX = clientX;
+                dragStartY = clientY;
+                draggedValue = parseInt(item.dataset.value, 10);
+                draggedColor = item.dataset.color;
+
+                ghost.className = `w-14 h-14 rounded-2xl flex items-center justify-center text-white font-black text-2xl shadow-2xl ${draggedColor}`;
+                ghost.textContent = toArabicDigits(draggedValue);
+                ghost.style.left = `${clientX}px`;
+                ghost.style.top = `${clientY}px`;
+            };
+
+            const moveDrag = (e) => {
+                if (draggedValue === null) return;
+                const clientX = e.touches ? e.touches[0].clientX : e.clientX;
+                const clientY = e.touches ? e.touches[0].clientY : e.clientY;
+
+                if (Math.hypot(clientX - dragStartX, clientY - dragStartY) > 6) {
+                    isDragging = true;
+                    ghost.style.display = 'flex';
+                }
+
+                if (isDragging) {
+                    ghost.style.left = `${clientX}px`;
+                    ghost.style.top = `${clientY}px`;
+                    const slot = document.getElementById('drop-slot');
+                    if (slot) {
+                        const rect = slot.getBoundingClientRect();
+                        const over = clientX >= rect.left - 25 && clientX <= rect.right + 25 &&
+                                     clientY >= rect.top - 25 && clientY <= rect.bottom + 25;
+                        slot.classList.toggle('highlight', over);
+                    }
+                }
+            };
+
+            const endDrag = (e) => {
+                if (draggedValue === null) return;
+                const slot = document.getElementById('drop-slot');
+
+                if (isDragging && slot) {
+                    const clientX = e.changedTouches ? e.changedTouches[0].clientX : e.clientX;
+                    const clientY = e.changedTouches ? e.changedTouches[0].clientY : e.clientY;
+                    const rect = slot.getBoundingClientRect();
+                    const droppedOnSlot = clientX >= rect.left - 35 && clientX <= rect.right + 35 &&
+                                          clientY >= rect.top - 35 && clientY <= rect.bottom + 35;
+
+                    slot.classList.remove('highlight');
+                    if (droppedOnSlot) {
+                        checkAnswer(draggedValue, draggedColor);
+                    }
+                }
+
+                ghost.style.display = 'none';
+                setTimeout(() => { isDragging = false; }, 50);
+                draggedValue = null;
+            };
+
+            document.addEventListener('mousedown', (e) => startDrag(e, e.target));
+            document.addEventListener('mousemove', moveDrag);
+            document.addEventListener('mouseup', endDrag);
+
+            document.addEventListener('touchstart', (e) => startDrag(e, e.target), { passive: true });
+            document.addEventListener('touchmove', moveDrag, { passive: true });
+            document.addEventListener('touchend', endDrag);
+        }
+
+        /* --- Confetti Celebration --- */
+        function spawnConfetti() {
+            const colors = ['#f43f5e', '#3b82f6', '#a855f7', '#f59e0b', '#10b981'];
+            for (let i = 0; i < 24; i++) {
+                const c = document.createElement('div');
+                c.className = 'confetti rounded-sm';
+                c.style.left = Math.random() * 100 + 'vw';
+                c.style.backgroundColor = colors[Math.floor(Math.random() * colors.length)];
+                c.style.animationDuration = (Math.random() * 0.8 + 1.1) + 's';
+                document.body.appendChild(c);
+                setTimeout(() => c.remove(), 2000);
+            }
+        }
+
+        /* --- Modals --- */
+        function showHelpModal() {
+            playSound('click');
+            document.getElementById('help-modal').classList.remove('hidden');
+        }
+        function closeHelpModal() {
+            playSound('click');
+            document.getElementById('help-modal').classList.add('hidden');
+        }
+        function showVictoryModal() {
+            document.getElementById('final-score').textContent = toArabicDigits(score);
+            document.getElementById('victory-modal').classList.remove('hidden');
+            spawnConfetti();
+        }
+        function closeVictoryModal() {
+            document.getElementById('victory-modal').classList.add('hidden');
+        }
+        function restartChallenges() {
+            closeVictoryModal();
+            currentIndex = 0;
+            score = 0;
+            updateScoreUI();
+            loadQuestion();
+        }
+    </script>
+</body>
+</html>
